@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: talents-connection
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: VITE_BASE_PATH
+        value: /
+      - key: DATABASE_URL
+        sync: false
+      - key: HR_EMAILS
+        sync: false

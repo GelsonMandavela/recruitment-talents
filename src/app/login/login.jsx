@@ -28,8 +28,8 @@ export default function Login() {
 
         setLoading(true)
         try {
-            await iniciarSessao(email, password)
-            navigate("/app/dashboard")
+            const user = await iniciarSessao(email, password)
+            navigate(user.role === 'rh' ? "/app/dashboard" : "/app/candidato")
         } catch (error) {
             console.error("Erro ao fazer login:", error)
             setError(error.message || "Erro ao fazer login. Tente novamente.")
@@ -53,8 +53,8 @@ export default function Login() {
                 </nav>
 
                 <Link to="/" className="app-brand app-login-brand">
-                    <span className="app-brand-mark" aria-hidden="true">D</span>
-                    <span>Domuns <b>Prestige</b></span>
+                    <span className="app-brand-mark" aria-hidden="true">T</span>
+                    <span>Talents <b>Connection</b></span>
                 </Link>
 
                 <div className="card">

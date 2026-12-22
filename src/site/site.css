@@ -659,6 +659,15 @@
   color: #b0bac6;
 }
 
+.site-job-main .site-job-description {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 5px;
+  color: #60738a;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .site-job-type {
   padding: 7px 10px;
   border-radius: 5px;

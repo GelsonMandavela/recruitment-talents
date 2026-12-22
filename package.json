@@ -1,5 +1,5 @@
 {
-  "name": "sige-project",
+  "name": "talents-connection",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -7,6 +7,7 @@
     "dev": "concurrently -k -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "node server/index.js",
     "dev:web": "vite",
+    "start": "node server/index.js",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"
@@ -17,6 +18,7 @@
   "dependencies": {
     "apexcharts": "^5.3.6",
     "bootstrap": "^5.3.8",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-apexcharts": "^1.9.0",
     "react-dom": "^19.2.0",

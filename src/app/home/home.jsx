@@ -80,8 +80,8 @@ export default function Home() {
         {/* Logo */}
         <div className="login-logo">
           <Link to="/" className="app-brand">
-            <span className="app-brand-mark" aria-hidden="true">D</span>
-            <span>Domuns <b>Prestige</b></span>
+            <span className="app-brand-mark" aria-hidden="true">T</span>
+            <span>Talents <b>Connection</b></span>
           </Link>
         </div>
 
@@ -192,7 +192,7 @@ export default function Home() {
             <div className="social-auth-links text-center mb-3 d-grid gap-2">
               <p>- OU -</p>
 
-              <span className="text-muted">Autenticação local pela base de dados SQLite</span>
+              <span className="text-muted">Autenticação segura da plataforma</span>
             </div>
 
             {/* Links Adicionais */}

@@ -1,4 +1,4 @@
-async function request(path, options = {}) {
+export async function apiRequest(path, options = {}) {
   const response = await fetch(path, {
     ...options,
     headers: {
@@ -8,7 +8,10 @@ async function request(path, options = {}) {
     credentials: 'same-origin',
   });
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error(`A API SQLite devolveu uma resposta inválida (HTTP ${response.status}).`);
+    const message = response.status === 405
+      ? 'A API não está disponível nesta publicação (HTTP 405). Abra a aplicação no domínio que também serve o servidor Node.js.'
+      : `A API devolveu uma resposta inválida (HTTP ${response.status}).`;
+    throw new Error(message);
   }
   const payload = await response.json();
 
@@ -21,7 +24,7 @@ async function request(path, options = {}) {
   return payload;
 }
 
-const post = (path, body) => request(path, {
+const post = (path, body) => apiRequest(path, {
   method: 'POST',
   body: JSON.stringify(body),
 });
@@ -32,7 +35,7 @@ export const registarUtilizador = (email, password) =>
 export const iniciarSessao = (email, password) =>
   post('/api/auth/login', { email, password });
 
-export const utilizadorAtual = () => request('/api/auth/me');
+export const utilizadorAtual = () => apiRequest('/api/auth/me');
 
 export const terminarSessao = () => post('/api/auth/logout', {});
 

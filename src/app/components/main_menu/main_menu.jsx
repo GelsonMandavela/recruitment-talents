@@ -1,7 +1,7 @@
 import './main_menu.css'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { terminarSessao } from '../../dados/authService'
+import { terminarSessao, utilizadorAtual } from '../../dados/authService'
 
 export default function Main_Menu(){
     const navigate = useNavigate()
@@ -9,6 +9,22 @@ export default function Main_Menu(){
     const [registroAberto, setRegistroAberto] = useState(false)
     const [saindo, setSaindo] = useState(false)
     const [erroSaida, setErroSaida] = useState('')
+    const [isHr, setIsHr] = useState(null)
+
+    useEffect(() => {
+      let active = true
+      utilizadorAtual()
+        .then((user) => {
+          if (active) setIsHr(user.role === 'rh')
+        })
+        .catch((error) => {
+          console.error('Erro ao carregar permissões do menu:', error)
+        })
+
+      return () => {
+        active = false
+      }
+    }, [])
 
     const fecharMenu = () => {
       setMenuAberto(false)
@@ -33,9 +49,9 @@ export default function Main_Menu(){
     return (
       <nav className="navbar fixed-top navbar-expand-lg app-main-nav" aria-label="Navegação principal">
         <div className="container-fluid">
-          <Link to="/" className="app-brand" aria-label="Domuns Prestige — página inicial" onClick={fecharMenu}>
-            <span className="app-brand-mark" aria-hidden="true">D</span>
-            <span>Domuns <b>Prestige</b></span>
+          <Link to="/" className="app-brand" aria-label="Talents Connection — página inicial" onClick={fecharMenu}>
+            <span className="app-brand-mark" aria-hidden="true">T</span>
+            <span>Talents <b>Connection</b></span>
           </Link>
 
           <button
@@ -54,17 +70,40 @@ export default function Main_Menu(){
 
           <div className={`collapse navbar-collapse app-nav-collapse${menuAberto ? ' show' : ''}`} id="app-main-menu">
             <ul className="navbar-nav app-nav-list">
+              {isHr === false && (
+                <li className="nav-item">
+                  <NavLink to="/app/candidato" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={fecharMenu}>
+                    A minha área
+                  </NavLink>
+                </li>
+              )}
+              {isHr && (
+                <li className="nav-item">
+                  <NavLink to="/app/dashboard" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={fecharMenu}>
+                    Dashboard
+                  </NavLink>
+                </li>
+              )}
+              {isHr && (
               <li className="nav-item">
                 <NavLink to="/app/clientes" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={fecharMenu}>
                   Clientes
                 </NavLink>
               </li>
+              )}
+              {isHr && (
+                <li className="nav-item">
+                  <NavLink to="/app/rh/vagas" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={fecharMenu}>
+                    Gestão de vagas
+                  </NavLink>
+                </li>
+              )}
               <li className="nav-item">
                 <NavLink to="/#empresas" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={fecharMenu}>
                   Contactos
                 </NavLink>
               </li>
-              <li className="nav-item app-register-item">
+              {isHr && <li className="nav-item app-register-item">
                 <button
                   type="button"
                   className={`nav-link app-register-toggle${registroAberto ? ' is-open' : ''}`}
@@ -78,7 +117,7 @@ export default function Main_Menu(){
                   <li><NavLink to="/app/novo_cliente" className="dropdown-item" onClick={fecharMenu}>Novo Cliente</NavLink></li>
                   <li><NavLink to="/app/clientes" className="dropdown-item" onClick={fecharMenu}>Lista de Clientes</NavLink></li>
                 </ul>
-              </li>
+              </li>}
               <li className="nav-item app-nav-logout-item">
                 <button type="button" className="nav-link app-nav-logout" onClick={handleSair} disabled={saindo}>
                   {saindo ? 'A sair…' : 'Sair'}

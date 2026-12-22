@@ -57,7 +57,7 @@ async function CadastrarUsuario(e) {
 {/* Use onSubmit no form e type="submit" no botão */}                
             <form className="form-Login" onSubmit={CadastrarUsuario}>                
              
-             <div className="app-form-mark" aria-hidden="true">DP</div>
+             <div className="app-form-mark" aria-hidden="true">TC</div>
 
               <div className="form-floating">
                 <input

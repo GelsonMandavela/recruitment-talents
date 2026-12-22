@@ -1,30 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { listarVagasPublicadas } from '../app/dados/vagaService'
 import './site.css'
-
-const exampleJobs = [
-  {
-    title: 'Técnico de Recursos Humanos',
-    company: 'Empresa parceira',
-    location: 'Luanda',
-    type: 'Tempo inteiro',
-    category: 'Recursos Humanos',
-  },
-  {
-    title: 'Assistente Administrativo',
-    company: 'Empresa parceira',
-    location: 'Benguela',
-    type: 'Tempo inteiro',
-    category: 'Administração',
-  },
-  {
-    title: 'Analista de Dados Júnior',
-    company: 'Empresa parceira',
-    location: 'Luanda',
-    type: 'Híbrido',
-    category: 'Tecnologia',
-  },
-]
 
 const services = [
   {
@@ -56,9 +33,9 @@ const services = [
 function Header() {
   return (
     <header className="site-header">
-      <a className="site-brand" href="#inicio" aria-label="Domuns Prestige — início">
-        <span className="site-brand-mark" aria-hidden="true">D</span>
-        <span>Domuns<span className="site-brand-accent">Prestige</span></span>
+      <a className="site-brand" href="#inicio" aria-label="Talents Connection — início">
+        <span className="site-brand-mark" aria-hidden="true">T</span>
+        <span>Talents<span className="site-brand-accent">Connection</span></span>
       </a>
 
       <nav className="site-nav" aria-label="Navegação principal">
@@ -78,18 +55,43 @@ function Header() {
 function Site() {
   const [search, setSearch] = useState('')
   const [location, setLocation] = useState('')
+  const [jobs, setJobs] = useState([])
+  const [loadingJobs, setLoadingJobs] = useState(true)
+  const [jobsError, setJobsError] = useState('')
+  const loadJobs = useCallback(async () => {
+    try {
+      setJobsError('')
+      setJobs(await listarVagasPublicadas())
+    } catch (error) {
+      console.error('Erro ao carregar vagas publicadas:', error)
+      setJobsError('Não foi possível atualizar as vagas. Verifique a ligação e tente novamente.')
+    } finally {
+      setLoadingJobs(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadJobs()
+    const refreshInterval = window.setInterval(loadJobs, 60_000)
+    window.addEventListener('focus', loadJobs)
+    return () => {
+      window.clearInterval(refreshInterval)
+      window.removeEventListener('focus', loadJobs)
+    }
+  }, [loadJobs])
+
   const filteredJobs = useMemo(() => {
     const term = search.trim().toLocaleLowerCase()
     const place = location.trim().toLocaleLowerCase()
-    if (!term && !place) return exampleJobs
+    if (!term && !place) return jobs
 
-    return exampleJobs.filter((job) =>
-      (!term || `${job.title} ${job.company} ${job.location} ${job.category}`
+    return jobs.filter((job) =>
+      (!term || `${job.titulo} ${job.empresa} ${job.localizacao} ${job.categoria} ${job.descricao}`
         .toLocaleLowerCase()
         .includes(term)) &&
-      (!place || job.location.toLocaleLowerCase().includes(place)),
+      (!place || job.localizacao.toLocaleLowerCase().includes(place)),
     )
-  }, [search, location])
+  }, [jobs, search, location])
 
   return (
     <div className="site-page">
@@ -193,25 +195,32 @@ function Site() {
               <p className="site-eyebrow">Oportunidades</p>
               <h2 id="jobs-title">Vagas em destaque</h2>
             </div>
-            <span className="site-preview-label">Prévia da plataforma</span>
+            <span className="site-preview-label">Atualizadas automaticamente</span>
           </div>
-          <p className="site-demo-note">
-            Estas vagas são exemplos de apresentação; as oportunidades reais serão publicadas aqui.
-          </p>
+          {jobsError && <p className="site-demo-note" role="alert">{jobsError}</p>}
           <div className="site-job-list">
-            {filteredJobs.length > 0 ? filteredJobs.map((job) => (
-              <article className="site-job-card" key={job.title}>
-                <div className="site-company-avatar" aria-hidden="true">{job.category.slice(0, 1)}</div>
+            {loadingJobs ? (
+              <p className="site-empty-jobs" role="status">A carregar vagas...</p>
+            ) : filteredJobs.length > 0 ? filteredJobs.map((job) => (
+              <article className="site-job-card" key={job.id}>
+                <div className="site-company-avatar" aria-hidden="true">{job.categoria.slice(0, 1)}</div>
                 <div className="site-job-main">
-                  <span className="site-job-category">{job.category}</span>
-                  <h3>{job.title}</h3>
-                  <p>{job.company} <span>·</span> {job.location}</p>
+                  <span className="site-job-category">{job.categoria}</span>
+                  <h3>{job.titulo}</h3>
+                  <p>{job.empresa} <span>·</span> {job.localizacao}</p>
+                  {job.descricao && <p className="site-job-description">{job.descricao}</p>}
                 </div>
-                <span className="site-job-type">{job.type}</span>
-                <Link className="site-job-arrow" to="/app/nova_conta" aria-label={`Criar conta para candidatar-se a ${job.title}`}>↗</Link>
+                <span className="site-job-type">{job.tipo}</span>
+                <Link className="site-job-arrow" to="/app/nova_conta" aria-label={`Criar conta para candidatar-se a ${job.titulo}`}>↗</Link>
               </article>
-            )) : (
-              <p className="site-empty-jobs">Não encontrámos exemplos para essa pesquisa. Experimente outro termo.</p>
+            )) : jobs.length === 0 && !jobsError ? (
+              <p className="site-empty-jobs">Ainda não há vagas publicadas. Volte em breve.</p>
+            ) : jobsError && jobs.length === 0 ? (
+              <button className="site-button site-button-outline" type="button" onClick={loadJobs}>
+                Tentar novamente
+              </button>
+            ) : (
+              <p className="site-empty-jobs">Não encontrámos vagas para essa pesquisa. Experimente outro termo.</p>
             )}
           </div>
           <Link className="site-button site-button-outline" to="/app/nova_conta">Criar perfil de candidato <span aria-hidden="true">→</span></Link>
@@ -247,11 +256,11 @@ function Site() {
 
       <footer className="site-footer">
         <a className="site-brand site-footer-brand" href="#inicio">
-          <span className="site-brand-mark" aria-hidden="true">D</span>
-          <span>Domuns<span className="site-brand-accent">Prestige</span></span>
+          <span className="site-brand-mark" aria-hidden="true">T</span>
+          <span>Talents<span className="site-brand-accent">Connection</span></span>
         </a>
         <p>Ligamos talento a novas possibilidades.</p>
-        <span>© {new Date().getFullYear()} Domuns Prestige</span>
+        <span>© {new Date().getFullYear()} Talents Connection</span>
       </footer>
     </div>
   )

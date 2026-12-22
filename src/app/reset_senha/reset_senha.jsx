@@ -45,7 +45,7 @@ export default function Reset_Senha(){
 
         <div className="d-flex align-items-center text-center form-container">        
             <form className="form-Login" onSubmit={Regain}>
-             <div className="app-form-mark" aria-hidden="true">DP</div>
+             <div className="app-form-mark" aria-hidden="true">TC</div>
 
               <div className="form-floating">
                 <input

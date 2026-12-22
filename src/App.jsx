@@ -8,26 +8,38 @@ import Login from './app/login/login'
 import Nova_Conta from './app/new_account/nova_conta'
 import Reset_Senha from './app/reset_senha/reset_senha'
 import Novo_Cliente from './app/components/new_client/novo_cliente'
+import GestaoVagas from './app/hr/vacancies'
+import CandidateDashboard from './app/candidate/dashboard'
 import { utilizadorAtual } from './app/dados/authService'
 import './app/app-theme.css'
 
-function RequireAuth() {
-  const [state, setState] = useState({ loading: true, authenticated: false, error: '' })
+function RequireAuth({ role }) {
+  const [state, setState] = useState({
+    loading: true,
+    authenticated: false,
+    error: '',
+    user: null,
+  })
 
   useEffect(() => {
     let active = true
     utilizadorAtual()
-      .then(() => {
-        if (active) setState({ loading: false, authenticated: true, error: '' })
+      .then((user) => {
+        if (active) setState({ loading: false, authenticated: true, error: '', user })
       })
       .catch((error) => {
         if (!active) return
         if (error.status === 401) {
-          setState({ loading: false, authenticated: false, error: '' })
+          setState({ loading: false, authenticated: false, error: '', user: null })
           return
         }
         console.error('Erro ao validar a sessão:', error)
-        setState({ loading: false, authenticated: false, error: 'Não foi possível validar a sessão.' })
+        setState({
+          loading: false,
+          authenticated: false,
+          error: 'Não foi possível validar a sessão.',
+          user: null,
+        })
       })
 
     return () => {
@@ -42,7 +54,10 @@ function RequireAuth() {
     return <p className="container mt-5 alert alert-danger" role="alert">{state.error}</p>
   }
   if (!state.authenticated) {
-    return <Navigate to="/app" replace />
+    return <Navigate to="/login" replace />
+  }
+  if (role && state.user?.role !== role) {
+    return <Navigate to={state.user?.role === 'rh' ? '/app/dashboard' : '/app/candidato'} replace />
   }
   return <Outlet />
 }
@@ -82,13 +97,18 @@ function App() {
       <Routes>
         <Route path='/' element={<Site />} />
         <Route path='/login' element={<Login />} />
-        <Route path='/app' element={<Home />} />
         <Route path='/app/nova_conta' element={<Nova_Conta />} />
         <Route path='/app/reset_senha' element={<Reset_Senha />} />
-        <Route element={<RequireAuth />}>
+        <Route element={<RequireAuth role="rh" />}>
+          <Route path='/app' element={<Home />} />
           <Route path='/app/dashboard' element={<Dashboard />} />
           <Route path='/app/clientes' element={<Stakeholders />} />
           <Route path='/app/novo_cliente' element={<Novo_Cliente />} />
+          <Route path='/app/vagas' element={<Navigate to="/app/rh/vagas" replace />} />
+          <Route path='/app/rh/vagas' element={<GestaoVagas />} />
+        </Route>
+        <Route element={<RequireAuth role="candidato" />}>
+          <Route path='/app/candidato' element={<CandidateDashboard />} />
         </Route>
       </Routes>
     </BrowserRouter>    
