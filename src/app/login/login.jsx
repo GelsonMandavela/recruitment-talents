@@ -6,6 +6,7 @@ import "./login.css"
 export default function Login() {
     const [email, setEmail] = useState("")
     const [password, setPassword] = useState("")
+    const [showPassword, setShowPassword] = useState(false)
     const [rememberMe, setRememberMe] = useState(false)
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState("")
@@ -70,31 +71,45 @@ export default function Login() {
 
                         <form onSubmit={handleSubmit}>
                             <div className="input-group mb-3">
+                                <span className="input-group-text login-input-icon" aria-hidden="true">
+                                    <i className="bi bi-envelope"></i>
+                                </span>
                                 <input
                                     type="email"
                                     className="form-control"
+                                    aria-label="E-mail"
+                                    autoComplete="email"
                                     placeholder="E-mail"
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     disabled={loading}
                                 />
-                                <div className="input-group-text">
-                                    <span className="bi bi-envelope"></span>
-                                </div>
                             </div>
 
                             <div className="input-group mb-3">
+                                <span className="input-group-text login-input-icon" aria-hidden="true">
+                                    <i className="bi bi-lock-fill"></i>
+                                </span>
+                                <button
+                                    type="button"
+                                    className="btn login-password-toggle"
+                                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                                    aria-pressed={showPassword}
+                                    onClick={() => setShowPassword((visible) => !visible)}
+                                    disabled={loading}
+                                >
+                                    <i className={`bi ${showPassword ? "bi-eye-slash" : "bi-eye"}`} aria-hidden="true"></i>
+                                </button>
                                 <input
-                                    type="password"
+                                    type={showPassword ? "text" : "password"}
                                     className="form-control"
+                                    aria-label="Senha"
+                                    autoComplete="current-password"
                                     placeholder="Senha"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     disabled={loading}
                                 />
-                                <div className="input-group-text">
-                                    <span className="bi bi-lock-fill"></span>
-                                </div>
                             </div>
 
                             <div className="row">

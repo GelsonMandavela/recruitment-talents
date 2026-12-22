@@ -871,10 +871,20 @@
 }
 
 .site-footer > p,
-.site-footer > span {
+.site-footer > span,
+.site-footer-credit {
   margin: 0;
   color: #7b8796;
   font-size: 12px;
+}
+
+.site-footer-credit {
+  text-decoration: none;
+}
+
+.site-footer-credit:hover {
+  color: var(--site-blue);
+  text-decoration: underline;
 }
 
 .site-page .visually-hidden {
@@ -922,7 +932,8 @@
 .site-demo-note,
 .site-search-section > p,
 .site-footer > p,
-.site-footer > span {
+.site-footer > span,
+.site-footer-credit {
   color: #9fb6cc;
 }
 

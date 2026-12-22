@@ -53,6 +53,7 @@ function Header() {
 }
 
 function Site() {
+  const isGitHubPages = window.location.hostname.endsWith('.github.io')
   const [search, setSearch] = useState('')
   const [location, setLocation] = useState('')
   const [jobs, setJobs] = useState([])
@@ -71,6 +72,12 @@ function Site() {
   }, [])
 
   useEffect(() => {
+    if (isGitHubPages) {
+      setJobsError('Esta página está no GitHub Pages, que não executa a API. Consulte vagas e crie a sua conta na aplicação publicada no Render.')
+      setLoadingJobs(false)
+      return undefined
+    }
+
     loadJobs()
     const refreshInterval = window.setInterval(loadJobs, 60_000)
     window.addEventListener('focus', loadJobs)
@@ -78,7 +85,7 @@ function Site() {
       window.clearInterval(refreshInterval)
       window.removeEventListener('focus', loadJobs)
     }
-  }, [loadJobs])
+  }, [isGitHubPages, loadJobs])
 
   const filteredJobs = useMemo(() => {
     const term = search.trim().toLocaleLowerCase()
@@ -261,6 +268,9 @@ function Site() {
         </a>
         <p>Ligamos talento a novas possibilidades.</p>
         <span>© {new Date().getFullYear()} Talents Connection</span>
+        <a className="site-footer-credit" href="mailto:gelsonmandavela90@gmail.com">
+          Desenvolvido por gelsonmandavela90@gmail.com
+        </a>
       </footer>
     </div>
   )

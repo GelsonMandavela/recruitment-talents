@@ -13,17 +13,21 @@ npm run dev
 ```
 
 O comando inicia o frontend Vite e a API. Por omissão, a API usa SQLite em
-`data/domuns.sqlite`, preservando a base local existente. Para testar com PostgreSQL,
+`SQLITEDB/domuns.sqlite`, preservando a base local existente. Para testar com PostgreSQL,
 defina `DATABASE_URL` antes de iniciar a API.
 
 ## Base de dados
 
-- **PostgreSQL** é a base central para o site e AppWeb em produção. A API cria as
-  tabelas `clientes`, `utilizadores`, `sessoes` e `vagas` na primeira ligação. Isto não
-  migra automaticamente os registos que já estejam na base SQLite.
+- **PostgreSQL** é a base central para o site e AppWeb em produção. A API aplica o
+  esquema de `postgreDB/schema.sql` na primeira ligação. Isto não migra automaticamente
+  os registos que já estejam na base SQLite.
 - **SQLite** é usado apenas no desenvolvimento local quando `DATABASE_URL` não está
   definido. Em produção, a API recusa iniciar sem PostgreSQL para evitar perder dados
-  em sistemas de ficheiros efémeros.
+  em sistemas de ficheiros efémeros. O ficheiro local `SQLITEDB/domuns.sqlite` pode ser
+  aberto no DB Browser for SQLite; não é versionado porque pode conter dados pessoais.
+- `SQLITEDB/schema.sql` define as tabelas SQLite. `postgreDB/schema.sql` define as
+  tabelas PostgreSQL; PostgreSQL é armazenado no serviço gerenciado, não num ficheiro
+  local `.db`.
 - Ainda não existe uma aplicação instalável nem uma camada de cache SQLite no cliente;
   isso será uma etapa própria, com sincronização e tratamento de conflitos.
 
@@ -54,18 +58,17 @@ O perfil de candidato pede apenas nome, telefone, localização e área profissi
 o resumo profissional é opcional. O currículo é guardado na base de dados, evitando
 depender do disco temporário do serviço de alojamento.
 
-## Erro HTTP 405 e ficheiro SQL
+## GitHub Pages e bases de dados
 
 `database/media-schema.sql` usa sintaxe SQLite e define apenas tabelas de multimédia;
-abra-o com DB Browser for SQLite se quiser inspecionar/executar o esquema num ficheiro
-SQLite. Não é um dump PostgreSQL. A aplicação usa `data/domuns.sqlite` localmente e
-PostgreSQL quando `DATABASE_URL` está configurado.
+os esquemas principais da aplicação estão separados em `SQLITEDB/schema.sql` e
+`postgreDB/schema.sql`.
 
-Se a interface estiver publicada no GitHub Pages, ela é apenas estática e não executa
-a API. Um pedido a `/api/...` nesse endereço pode devolver HTTP 405. Para criar contas,
-iniciar sessão e usar os dados, abra a aplicação servida pela API no mesmo domínio,
-por exemplo o serviço Node.js no Render descrito abaixo. Publicar apenas o frontend
-no Pages não disponibiliza a base de dados nem autenticação.
+GitHub Pages publica apenas ficheiros estáticos: não executa Node.js nem disponibiliza
+vagas, login ou candidaturas. Para usar essas funções, abra o endereço do serviço
+Render, onde o frontend e a API são servidos no mesmo domínio. No GitHub Pages, a
+interface informa que é necessário abrir a aplicação no Render e não tenta chamar a
+API estática.
 
 ## Preparar publicação no Render
 
@@ -76,6 +79,8 @@ com TLS (Neon fornece-a na consola). Nunca a inclua no frontend ou no repositór
 O blueprint não cria a base de dados: o serviço só ficará operacional depois de
 configurar `DATABASE_URL` e `HR_EMAILS` no Render. Antes de apontá-lo a dados
 existentes, faça uma cópia de segurança e planeie a migração de SQLite para PostgreSQL.
+Depois de publicar o blueprint e configurar as variáveis, use o URL público mostrado
+no painel Render para aceder à aplicação; o URL do GitHub Pages não suporta autenticação.
 
 Neon Free é uma opção válida para começar, mas não representa uma rede privada: o
 endpoint PostgreSQL é alcançável pela rede pública e protegido por TLS e credenciais.
@@ -89,10 +94,10 @@ gerenciado). Não publique a base SQLite local nem dependa do disco efémero do 
 
 ## Publicação no GitHub Pages
 
-O workflow de GitHub Actions existente publica o frontend em GitHub Pages. A API
-PostgreSQL é uma etapa de produção separada; para manter autenticação por cookie e
-evitar limitações de cookies entre domínios, a configuração recomendada é servir
-frontend e API no mesmo domínio, como no serviço Render definido em `render.yaml`.
+O workflow de GitHub Actions publica somente a versão estática para demonstração.
+Para login e operações com dados, use a publicação Render definida em `render.yaml`,
+que mantém a API e o frontend no mesmo domínio e evita problemas com cookies entre
+domínios.
 
 ## Estrutura
 
@@ -102,4 +107,6 @@ frontend e API no mesmo domínio, como no serviço Render definido em `render.ya
 - `src/app/dados/`: serviços de comunicação com a API.
 - `server/index.js`: API, persistência SQLite local/PostgreSQL em produção e serviço
   dos ficheiros compilados do frontend.
+- `SQLITEDB/`: base local para DB Browser for SQLite e esquema SQLite.
+- `postgreDB/`: esquema aplicado à base de dados PostgreSQL gerenciada.
 - `database/media-schema.sql`: esquema opcional para tabelas de multimédia.

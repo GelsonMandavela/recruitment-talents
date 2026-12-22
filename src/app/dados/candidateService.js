@@ -1,4 +1,4 @@
-import { apiRequest } from './authService';
+import { apiRequest } from './apiService';
 
 export const obterDashboardCandidato = () => apiRequest('/api/candidato/dashboard');
 

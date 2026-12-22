@@ -219,16 +219,37 @@ body {
   box-shadow: 0 0 0 3px rgba(44, 184, 255, 0.13), 0 0 22px rgba(35, 185, 255, 0.1);
 }
 
-.login-page .input-group-text {
+.login-page .input-group-text,
+.login-page .login-password-toggle {
   border: 1px solid rgba(134, 194, 237, 0.24);
-  border-left: 0;
-  border-radius: 0 12px 12px 0;
   background: rgba(12, 35, 61, 0.82);
   color: #70dcff;
 }
 
-.login-page .form-control + .input-group-text {
+.login-page .login-input-icon {
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+}
+
+.login-page .login-password-toggle {
+  border-right: 0;
   border-left: 0;
+  border-radius: 0;
+  padding: 0 12px;
+}
+
+.login-page .login-password-toggle:hover:not(:disabled),
+.login-page .login-password-toggle:focus-visible {
+  background: rgba(20, 67, 103, 0.95);
+  color: #b2f3ff;
+}
+
+.login-page .input-group > .form-control {
+  border-radius: 0 12px 12px 0;
+}
+
+.login-page .input-group > .login-input-icon + .form-control {
+  border-radius: 0 12px 12px 0;
 }
 
 .login-page .form-check-label,
