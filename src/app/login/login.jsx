@@ -71,9 +71,6 @@ export default function Login() {
 
                         <form onSubmit={handleSubmit}>
                             <div className="input-group mb-3">
-                                <span className="input-group-text login-input-icon" aria-hidden="true">
-                                    <i className="bi bi-envelope"></i>
-                                </span>
                                 <input
                                     type="email"
                                     className="form-control"
@@ -84,22 +81,12 @@ export default function Login() {
                                     onChange={(e) => setEmail(e.target.value)}
                                     disabled={loading}
                                 />
+                                <span className="input-group-text login-input-icon" aria-hidden="true">
+                                    <i className="bi bi-envelope-fill"></i>
+                                </span>
                             </div>
 
                             <div className="input-group mb-3">
-                                <span className="input-group-text login-input-icon" aria-hidden="true">
-                                    <i className="bi bi-lock-fill"></i>
-                                </span>
-                                <button
-                                    type="button"
-                                    className="btn login-password-toggle"
-                                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                                    aria-pressed={showPassword}
-                                    onClick={() => setShowPassword((visible) => !visible)}
-                                    disabled={loading}
-                                >
-                                    <i className={`bi ${showPassword ? "bi-eye-slash" : "bi-eye"}`} aria-hidden="true"></i>
-                                </button>
                                 <input
                                     type={showPassword ? "text" : "password"}
                                     className="form-control"
@@ -110,6 +97,16 @@ export default function Login() {
                                     onChange={(e) => setPassword(e.target.value)}
                                     disabled={loading}
                                 />
+                                <button
+                                    type="button"
+                                    className="btn login-password-toggle"
+                                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                                    aria-pressed={showPassword}
+                                    onClick={() => setShowPassword((visible) => !visible)}
+                                    disabled={loading}
+                                >
+                                    <i className={`bi ${showPassword ? "bi-eye-slash" : "bi-eye"}`} aria-hidden="true"></i>
+                                </button>
                             </div>
 
                             <div className="row">

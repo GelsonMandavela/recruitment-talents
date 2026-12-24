@@ -9,6 +9,8 @@ export default function Reset_Senha(){
     const [codigoRecuperacao, setCodigoRecuperacao] = useState('');
     const [senha, setSenha] = useState('');
     const [confirmarSenha, setConfirmarSenha] = useState('');
+    const [mostrarSenha, setMostrarSenha] = useState(false);
+    const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
     const [mensagem, setMensagem] = useState('');
     const [estaAProcessar, setEstaAProcessar] = useState(false);
 
@@ -75,34 +77,56 @@ export default function Reset_Senha(){
                 <label htmlFor="recoveryCode">Código de recuperação</label>
               </div>
 
-              <div className="form-floating">
+              <div className="form-floating password-field">
                 <input
                   onChange={(e) => setSenha(e.target.value)}
-                  type="password"
+                  type={mostrarSenha ? 'text' : 'password'}
                   className="form-control"
                   id="newPassword"
                   placeholder=" "
                   value={senha}
+                  autoComplete="new-password"
                   minLength={8}
                   required
                   disabled={estaAProcessar}
                 />
                 <label htmlFor="newPassword">Nova senha</label>
+                <button
+                  type="button"
+                  className="password-toggle"
+                  aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                  aria-pressed={mostrarSenha}
+                  onClick={() => setMostrarSenha((visible) => !visible)}
+                  disabled={estaAProcessar}
+                >
+                  <i className={`bi ${mostrarSenha ? 'bi-eye-slash' : 'bi-eye'}`} aria-hidden="true"></i>
+                </button>
               </div>
 
-              <div className="form-floating">
+              <div className="form-floating password-field">
                 <input
                   onChange={(e) => setConfirmarSenha(e.target.value)}
-                  type="password"
+                  type={mostrarConfirmarSenha ? 'text' : 'password'}
                   className="form-control"
                   id="confirmNewPassword"
                   placeholder=" "
                   value={confirmarSenha}
+                  autoComplete="new-password"
                   minLength={8}
                   required
                   disabled={estaAProcessar}
                 />
                 <label htmlFor="confirmNewPassword">Confirmar nova senha</label>
+                <button
+                  type="button"
+                  className="password-toggle"
+                  aria-label={mostrarConfirmarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                  aria-pressed={mostrarConfirmarSenha}
+                  onClick={() => setMostrarConfirmarSenha((visible) => !visible)}
+                  disabled={estaAProcessar}
+                >
+                  <i className={`bi ${mostrarConfirmarSenha ? 'bi-eye-slash' : 'bi-eye'}`} aria-hidden="true"></i>
+                </button>
               </div>
 
               <button className="btn btn-primary w-100 py-2" type="submit" disabled={estaAProcessar}>

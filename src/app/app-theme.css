@@ -227,15 +227,23 @@ body {
 }
 
 .login-page .login-input-icon {
-  border-right: 0;
-  border-radius: 12px 0 0 12px;
+  min-width: 48px;
+  justify-content: center;
+  border-left: 0;
+  border-radius: 0 12px 12px 0;
+  color: #a4efff;
+  font-size: 1.05rem;
 }
 
 .login-page .login-password-toggle {
-  border-right: 0;
   border-left: 0;
-  border-radius: 0;
-  padding: 0 12px;
+  border-radius: 0 12px 12px 0;
+  min-width: 48px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
 }
 
 .login-page .login-password-toggle:hover:not(:disabled),
@@ -245,11 +253,46 @@ body {
 }
 
 .login-page .input-group > .form-control {
-  border-radius: 0 12px 12px 0;
+  border-radius: 12px 0 0 12px;
 }
 
-.login-page .input-group > .login-input-icon + .form-control {
-  border-radius: 0 12px 12px 0;
+.general .password-field {
+  position: relative;
+}
+
+.general .password-field > .form-control {
+  padding-right: 3.5rem;
+}
+
+.general .password-toggle {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  right: 0.55rem;
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid rgba(123, 225, 255, 0.24);
+  border-radius: 10px;
+  background: rgba(7, 25, 46, 0.88);
+  color: #a4efff;
+  font-size: 1.1rem;
+}
+
+.general .password-toggle:hover:not(:disabled),
+.general .password-toggle:focus-visible {
+  border-color: rgba(123, 225, 255, 0.72);
+  background: rgba(20, 67, 103, 0.98);
+  color: #fff;
+}
+
+.general .password-toggle:focus-visible {
+  outline: 2px solid #78ddff;
+  outline-offset: 2px;
 }
 
 .login-page .form-check-label,

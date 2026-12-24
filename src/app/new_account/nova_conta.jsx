@@ -8,6 +8,8 @@ export default function Nova_Conta(){
     const [email, setEmail] = useState('');
     const [senha, setSenha] = useState('');
     const [confirmarSenha, setConfirmarSenha] = useState('');
+    const [mostrarSenha, setMostrarSenha] = useState(false);
+    const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
     const [mensagem, setMensagem] = useState('');
     const [tipoMensagem, setTipoMensagem] = useState(''); // Para 'alert-success' ou 'alert-danger'
     const [codigoRecuperacao, setCodigoRecuperacao] = useState('');
@@ -71,29 +73,53 @@ async function CadastrarUsuario(e) {
                                             /*_mstplaceholder="299455" _msthash="7"*//>
                 <label htmlFor="registerEmail" /*_msttexthash="441363" _msthash="8"*/>E-mail</label> </div>
                 
-                 <div className="form-floating">
+                 <div className="form-floating password-field">
                         <input
                             onChange={(e) => setSenha(e.target.value)}
-                            type="password"
+                            type={mostrarSenha ? 'text' : 'password'}
                             className="form-control"
                             id="registerPassword"
                             placeholder=" "
                             value={senha}
+                            autoComplete="new-password"
                             required
                         />
-                     <label htmlFor="registerPassword" /*_msttexthash="58318" _msthash="10"*/>Palavra-passe</label> </div>
+                        <label htmlFor="registerPassword">Palavra-passe</label>
+                        <button
+                            type="button"
+                            className="password-toggle"
+                            aria-label={mostrarSenha ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe'}
+                            aria-pressed={mostrarSenha}
+                            onClick={() => setMostrarSenha((visible) => !visible)}
+                            disabled={estaRegistando}
+                        >
+                            <i className={`bi ${mostrarSenha ? 'bi-eye-slash' : 'bi-eye'}`} aria-hidden="true"></i>
+                        </button>
+                 </div>
 
-                     <div className="form-floating">
+                     <div className="form-floating password-field">
                         <input
                             onChange={(e) => setConfirmarSenha(e.target.value)}
-                            type="password"
+                            type={mostrarConfirmarSenha ? 'text' : 'password'}
                             className="form-control"
                             id="confirmPassword"
                             placeholder=" "
                             value={confirmarSenha}
+                            autoComplete="new-password"
                             required
-                            /*_mstplaceholder="117572" _msthash="9"*//>
-                     <label htmlFor="confirmPassword" /*_msttexthash="58318" _msthash="10"*/>Confirmar palavra-passe</label> </div>
+                        />
+                        <label htmlFor="confirmPassword">Confirmar palavra-passe</label>
+                        <button
+                            type="button"
+                            className="password-toggle"
+                            aria-label={mostrarConfirmarSenha ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe'}
+                            aria-pressed={mostrarConfirmarSenha}
+                            onClick={() => setMostrarConfirmarSenha((visible) => !visible)}
+                            disabled={estaRegistando}
+                        >
+                            <i className={`bi ${mostrarConfirmarSenha ? 'bi-eye-slash' : 'bi-eye'}`} aria-hidden="true"></i>
+                        </button>
+                     </div>
                         
                         <button className="btn btn-primary w-100 py-2" type="submit" disabled={estaRegistando}>{estaRegistando ? 'A criar conta...' : 'Criar Conta'}</button>
 

@@ -12,6 +12,7 @@ export default function Home() {
     rememberMe: false,
   });
 
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [mensagem, setMensagem] = useState({
     tipo: '', // 'sucesso' ou 'erro'
@@ -130,7 +131,7 @@ export default function Home() {
               {/* Campo de Senha */}
               <div className="input-group mb-3">
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   className="form-control"
                   placeholder="Senha"
                   name="password"
@@ -139,9 +140,16 @@ export default function Home() {
                   required
                   disabled={isLoading}
                 />
-                <div className="input-group-text">
-                  <span className="bi bi-lock-fill"></span>
-                </div>
+                <button
+                  type="button"
+                  className="btn login-password-toggle"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  disabled={isLoading}
+                >
+                  <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`} aria-hidden="true"></i>
+                </button>
               </div>
 
               {/* Checkbox e Botão */}
