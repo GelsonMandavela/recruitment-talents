@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { listarVagasPublicadas } from '../app/dados/vagaService'
 import './site.css'
 
+const RENDER_APP_URL = 'https://recruitment-talents.onrender.com'
+
 const services = [
   {
     icon: '01',
@@ -30,7 +32,13 @@ const services = [
   },
 ]
 
-function Header() {
+function AppLink({ isGitHubPages, to, ...props }) {
+  return isGitHubPages
+    ? <a href={`${RENDER_APP_URL}${to}`} {...props} />
+    : <Link to={to} {...props} />
+}
+
+function Header({ isGitHubPages }) {
   return (
     <header className="site-header">
       <a className="site-brand" href="#inicio" aria-label="Talents Connection — início">
@@ -45,8 +53,8 @@ function Header() {
       </nav>
 
       <div className="site-header-actions">
-        <Link className="site-login" to="/login">Entrar</Link>
-        <Link className="site-button site-button-small" to="/app/nova_conta">Criar conta</Link>
+        <AppLink isGitHubPages={isGitHubPages} className="site-login" to="/login">Entrar</AppLink>
+        <AppLink isGitHubPages={isGitHubPages} className="site-button site-button-small" to="/app/nova_conta">Criar conta</AppLink>
       </div>
     </header>
   )
@@ -102,7 +110,7 @@ function Site() {
 
   return (
     <div className="site-page">
-      <Header />
+      <Header isGitHubPages={isGitHubPages} />
 
       <main>
         <section className="site-hero" id="inicio">
@@ -204,7 +212,17 @@ function Site() {
             </div>
             <span className="site-preview-label">Atualizadas automaticamente</span>
           </div>
-          {jobsError && <p className="site-demo-note" role="alert">{jobsError}</p>}
+          {jobsError && (
+            <p className="site-demo-note" role="alert">
+              {isGitHubPages ? (
+                <>
+                  Esta página está no GitHub Pages, que não executa a API. Consulte vagas
+                  e crie a sua conta na aplicação publicada no Render.{' '}
+                  <a href={`${RENDER_APP_URL}/`}>Abrir aplicação no Render</a>
+                </>
+              ) : jobsError}
+            </p>
+          )}
           <div className="site-job-list">
             {loadingJobs ? (
               <p className="site-empty-jobs" role="status">A carregar vagas...</p>
@@ -218,7 +236,7 @@ function Site() {
                   {job.descricao && <p className="site-job-description">{job.descricao}</p>}
                 </div>
                 <span className="site-job-type">{job.tipo}</span>
-                <Link className="site-job-arrow" to="/app/nova_conta" aria-label={`Criar conta para candidatar-se a ${job.titulo}`}>↗</Link>
+                <AppLink isGitHubPages={isGitHubPages} className="site-job-arrow" to="/app/nova_conta" aria-label={`Criar conta para candidatar-se a ${job.titulo}`}>↗</AppLink>
               </article>
             )) : jobs.length === 0 && !jobsError ? (
               <p className="site-empty-jobs">Ainda não há vagas publicadas. Volte em breve.</p>
@@ -230,7 +248,7 @@ function Site() {
               <p className="site-empty-jobs">Não encontrámos vagas para essa pesquisa. Experimente outro termo.</p>
             )}
           </div>
-          <Link className="site-button site-button-outline" to="/app/nova_conta">Criar perfil de candidato <span aria-hidden="true">→</span></Link>
+          <AppLink isGitHubPages={isGitHubPages} className="site-button site-button-outline" to="/app/nova_conta">Criar perfil de candidato <span aria-hidden="true">→</span></AppLink>
         </section>
 
         <section className="site-learning" id="formacao">
@@ -248,7 +266,7 @@ function Site() {
               Formação profissional para quem quer crescer e para empresas que
               querem preparar as suas equipas.
             </p>
-            <Link className="site-button" to="/app/nova_conta">Descobrir formação <span aria-hidden="true">↗</span></Link>
+            <AppLink isGitHubPages={isGitHubPages} className="site-button" to="/app/nova_conta">Descobrir formação <span aria-hidden="true">↗</span></AppLink>
           </div>
         </section>
 
@@ -257,7 +275,7 @@ function Site() {
             <p className="site-eyebrow">Para organizações</p>
             <h2>Vamos encontrar o talento certo para a sua equipa.</h2>
           </div>
-          <Link className="site-button site-button-light" to="/login">Fale connosco <span aria-hidden="true">↗</span></Link>
+          <AppLink isGitHubPages={isGitHubPages} className="site-button site-button-light" to="/login">Fale connosco <span aria-hidden="true">↗</span></AppLink>
         </section>
       </main>
 

@@ -3,6 +3,14 @@
 Plataforma web de recrutamento e formação de talentos, construída com React/Vite e
 uma API Node.js. Em produção, a API e a aplicação web são servidas no mesmo domínio.
 
+## Acesso às versões publicadas
+
+- [Site estático (GitHub Pages)](https://gelsonmandavela.github.io/recruitment-talents/)
+- [Aplicação web com login e API (Render)](https://recruitment-talents.onrender.com/)
+
+O GitHub Pages serve a apresentação estática. Para iniciar sessão, criar uma conta,
+consultar vagas atualizadas ou usar as funções da aplicação, utilize o endereço Render.
+
 ## Executar localmente
 
 Requer Node.js 22.5 ou superior.
