@@ -84,8 +84,8 @@ export default function CandidateDashboard() {
     try {
       const payload = { ...profile };
       if (resume) {
-        if (resume.size > 5 * 1024 * 1024) {
-          throw new Error('O currículo deve ter no máximo 5 MB.');
+        if (resume.size > 3 * 1024 * 1024) {
+          throw new Error('O currículo deve ter no máximo 3 MB.');
         }
         payload.curriculo = {
           nome: resume.name,
@@ -336,7 +336,7 @@ export default function CandidateDashboard() {
               />
             </div>
             <div className="col-12">
-              <label className="form-label" htmlFor="candidate-resume">Currículo (PDF, DOC ou DOCX, até 5 MB)</label>
+              <label className="form-label" htmlFor="candidate-resume">Currículo (PDF, DOC ou DOCX, até 3 MB)</label>
               <input
                 className="form-control"
                 id="candidate-resume"

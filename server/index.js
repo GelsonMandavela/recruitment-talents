@@ -10,9 +10,9 @@ import pg from 'pg';
 
 const { Pool } = pg;
 const port = Number(process.env.PORT || process.env.API_PORT || 3001);
-const databasePath = resolve(process.env.SQLITE_DB_PATH || 'SQLITEDB/domuns.sqlite');
+const databasePath = resolve(process.env.SQLITE_DB_PATH || 'SQLITEDB/talents_connection.sqlite');
 const maxRequestBytes = 7 * 1024 * 1024;
-const maxResumeBytes = 5 * 1024 * 1024;
+const maxResumeBytes = 3 * 1024 * 1024;
 const usePostgres = Boolean(process.env.DATABASE_URL);
 const frontendDirectory = resolve('dist');
 const hrEmails = new Set(
@@ -60,7 +60,7 @@ function validarPerfilCandidato(value) {
     }
     const bytes = Buffer.from(dados, 'base64');
     if (bytes.length === 0 || bytes.length > maxResumeBytes) {
-      throw new HttpError(400, 'O currículo deve ter no máximo 5 MB.');
+      throw new HttpError(400, 'O currículo deve ter no máximo 3 MB.');
     }
     resume = {
       nome: nome.replace(/[\\/\r\n"]/g, '_').slice(0, 180),
@@ -806,7 +806,7 @@ const server = createServer(async (request, response) => {
       return;
     }
 
-    console.error('Erro na API de clientes:', error);
+    console.error(`Erro no pedido ${request.method} ${request.url?.split('?')[0]}:`, error);
     sendJson(response, 500, { error: 'Não foi possível concluir o pedido.' });
   }
 });

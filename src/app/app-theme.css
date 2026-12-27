@@ -359,8 +359,34 @@ body {
   color: #eaf5ff;
 }
 
+.login-page .alert-danger,
+.general .alert-danger,
+.app-client-page .alert-danger,
+.app-records-page .alert-danger {
+  border-color: rgba(255, 111, 128, 0.55);
+  background: rgba(95, 21, 38, 0.9);
+  color: #ffb3bd;
+}
+
+.login-page .alert-success,
+.general .alert-success,
+.app-client-page .alert-success,
+.app-records-page .alert-success {
+  border-color: rgba(104, 226, 170, 0.45);
+  background: rgba(13, 73, 57, 0.88);
+  color: #aaf2d0;
+}
+
 .login-page .btn-close {
   filter: invert(1);
+}
+
+.login-page :is(.text-dark, .text-black, .text-body, .text-body-secondary, .text-muted),
+.general :is(.text-dark, .text-black, .text-body, .text-body-secondary, .text-muted),
+.app-client-page :is(.text-dark, .text-black, .text-body, .text-body-secondary, .text-muted),
+.app-records-page :is(.text-dark, .text-black, .text-body, .text-body-secondary, .text-muted),
+.wrapper :is(.text-dark, .text-black, .text-body, .text-body-secondary, .text-muted) {
+  color: var(--dp-text) !important;
 }
 
 .general {
@@ -777,6 +803,11 @@ html {
   color: #fff;
 }
 
+.app-records-page .dropdown-header,
+.wrapper .dropdown-header {
+  color: var(--dp-text);
+}
+
 .app-records-page .modal-content {
   border: 1px solid var(--dp-line);
   border-radius: 20px;
@@ -902,6 +933,25 @@ html {
 
 .wrapper .text-muted {
   color: #a2b9cf !important;
+}
+
+.wrapper .alert {
+  border: 1px solid rgba(133, 195, 239, 0.23);
+  border-radius: 14px;
+  background: rgba(17, 40, 65, 0.85);
+  color: #eaf5ff;
+}
+
+.wrapper .alert-danger {
+  border-color: rgba(255, 111, 128, 0.55);
+  background: rgba(95, 21, 38, 0.9);
+  color: #ffb3bd;
+}
+
+.wrapper .alert-success {
+  border-color: rgba(104, 226, 170, 0.45);
+  background: rgba(13, 73, 57, 0.88);
+  color: #aaf2d0;
 }
 
 .wrapper .user-header {

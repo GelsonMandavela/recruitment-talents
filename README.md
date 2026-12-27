@@ -21,8 +21,8 @@ npm run dev
 ```
 
 O comando inicia o frontend Vite e a API. Por omissão, a API usa SQLite em
-`SQLITEDB/domuns.sqlite`, preservando a base local existente. Para testar com PostgreSQL,
-defina `DATABASE_URL` antes de iniciar a API.
+`SQLITEDB/talents_connection.sqlite`. Para testar com PostgreSQL, defina `DATABASE_URL`
+antes de iniciar a API.
 
 ## Base de dados
 
@@ -31,8 +31,9 @@ defina `DATABASE_URL` antes de iniciar a API.
   os registos que já estejam na base SQLite.
 - **SQLite** é usado apenas no desenvolvimento local quando `DATABASE_URL` não está
   definido. Em produção, a API recusa iniciar sem PostgreSQL para evitar perder dados
-  em sistemas de ficheiros efémeros. O ficheiro local `SQLITEDB/domuns.sqlite` pode ser
-  aberto no DB Browser for SQLite; não é versionado porque pode conter dados pessoais.
+  em sistemas de ficheiros efémeros. O ficheiro local
+  `SQLITEDB/talents_connection.sqlite` pode ser aberto no DB Browser for SQLite; não é
+  versionado porque pode conter dados pessoais.
 - `SQLITEDB/schema.sql` define as tabelas SQLite. `postgreDB/schema.sql` define as
   tabelas PostgreSQL; PostgreSQL é armazenado no serviço gerenciado, não num ficheiro
   local `.db`.
@@ -57,14 +58,16 @@ As áreas partilham a aplicação, o domínio e a API, mas têm rotas próprias:
 
 - `/app/candidato`: resumo do perfil, candidaturas e estados, vagas guardadas,
   oportunidades abertas, edição do perfil e carregamento do currículo (PDF, DOC ou
-  DOCX, até 5 MB).
+  DOCX, até 3 MB).
 - `/app/rh/vagas`: gestão de vagas para contas autorizadas por `HR_EMAILS`.
 - `/app/dashboard`, `/app/clientes` e `/app/novo_cliente`: área interna de RH.
 
 O servidor verifica as permissões e não depende apenas de esconder opções no menu.
 O perfil de candidato pede apenas nome, telefone, localização e área profissional;
 o resumo profissional é opcional. O currículo é guardado na base de dados, evitando
-depender do disco temporário do serviço de alojamento.
+depender do disco temporário do serviço de alojamento. Em produção, o perfil, o currículo
+e as candidaturas ficam na base PostgreSQL indicada por `DATABASE_URL`; localmente,
+ficam na base SQLite. As duas bases não sincronizam dados automaticamente.
 
 ## GitHub Pages e bases de dados
 
@@ -113,8 +116,20 @@ domínios.
 - `src/app/candidate/`: dashboard e perfil do candidato.
 - `src/app/hr/`: ferramentas de RH.
 - `src/app/dados/`: serviços de comunicação com a API.
-- `server/index.js`: API, persistência SQLite local/PostgreSQL em produção e serviço
-  dos ficheiros compilados do frontend.
+- `server/index.js`: servidor Node.js (backend), com os endpoints da API, acesso à base
+  SQLite local ou PostgreSQL em produção, e serviço dos ficheiros compilados do frontend.
 - `SQLITEDB/`: base local para DB Browser for SQLite e esquema SQLite.
 - `postgreDB/`: esquema aplicado à base de dados PostgreSQL gerenciada.
 - `database/media-schema.sql`: esquema opcional para tabelas de multimédia.
+
+Neste projeto, **backend** é a parte do servidor que executa regras e acede aos dados.
+O `server/index.js` é o servidor Node.js que executa esse backend, disponibiliza a
+**API** (os endereços `/api/...` usados pelo frontend) e serve a aplicação compilada.
+Os ficheiros em `src/app/dados/` chamam essa API; não são páginas para preencher.
+`src/app/hr/` contém páginas da interface de RH: entre com uma conta cujo e-mail esteja
+em `HR_EMAILS` e use a rota `/app/rh/vagas` para gerir vagas.
+
+SQLite e PostgreSQL são duas opções de armazenamento para ambientes diferentes, não
+duas bases sincronizadas: SQLite (`SQLITEDB/talents_connection.sqlite`) é local para
+desenvolvimento; PostgreSQL é a base de produção indicada por `DATABASE_URL` no Render.
+Os perfis, currículos e candidaturas ficam na base ativa do ambiente onde foram criados.
