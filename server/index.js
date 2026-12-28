@@ -14,6 +14,7 @@ const databasePath = resolve(process.env.SQLITE_DB_PATH || 'SQLITEDB/talents_con
 const maxRequestBytes = 7 * 1024 * 1024;
 const maxResumeBytes = 3 * 1024 * 1024;
 const usePostgres = Boolean(process.env.DATABASE_URL);
+const defaultTenant = { name: 'Talents Connection', slug: 'talents-connection' };
 const frontendDirectory = resolve('dist');
 const hrEmails = new Set(
   (process.env.HR_EMAILS || '')
@@ -83,10 +84,119 @@ const scrypt = promisify(scryptCallback);
 async function initializeDatabase() {
   if (usePostgres) {
     await database.query(readFileSync(resolve('postgreDB/schema.sql'), 'utf8'));
+    const client = await database.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        'ALTER TABLE clientes ADD COLUMN IF NOT EXISTS tenant_id INTEGER REFERENCES tenants(id)',
+      );
+      await client.query(
+        'ALTER TABLE sessoes ADD COLUMN IF NOT EXISTS tenant_id INTEGER REFERENCES tenants(id)',
+      );
+      await client.query(
+        'ALTER TABLE vagas ADD COLUMN IF NOT EXISTS tenant_id INTEGER REFERENCES tenants(id)',
+      );
+      const tenantResult = await client.query(
+        `INSERT INTO tenants (nome, slug, criado_em) VALUES ($1, $2, $3)
+         ON CONFLICT (slug) DO NOTHING RETURNING id`,
+        [defaultTenant.name, defaultTenant.slug, new Date().toISOString()],
+      );
+      const tenantId = tenantResult.rows[0]?.id ??
+        (await client.query('SELECT id FROM tenants WHERE slug = $1', [defaultTenant.slug])).rows[0].id;
+
+      await client.query('UPDATE clientes SET tenant_id = $1 WHERE tenant_id IS NULL', [tenantId]);
+      await client.query('UPDATE vagas SET tenant_id = $1 WHERE tenant_id IS NULL', [tenantId]);
+      for (const email of hrEmails) {
+        const users = await client.query(
+          'SELECT id FROM utilizadores WHERE lower(email) = $1',
+          [email],
+        );
+        for (const user of users.rows) {
+          await client.query(
+            `INSERT INTO tenant_memberships (utilizador_id, tenant_id, role, criado_em)
+             VALUES ($1, $2, 'tenant_admin', $3) ON CONFLICT DO NOTHING`,
+            [user.id, tenantId, new Date().toISOString()],
+          );
+        }
+      }
+      await client.query(
+        `UPDATE sessoes s SET tenant_id = m.tenant_id
+         FROM tenant_memberships m
+         WHERE s.utilizador_id = m.utilizador_id AND s.tenant_id IS NULL
+           AND m.tenant_id = $1`,
+        [tenantId],
+      );
+      await client.query(
+        'ALTER TABLE clientes ALTER COLUMN tenant_id SET NOT NULL',
+      );
+      await client.query(
+        'ALTER TABLE vagas ALTER COLUMN tenant_id SET NOT NULL',
+      );
+      await client.query(
+        'CREATE INDEX IF NOT EXISTS idx_clientes_tenant_id ON clientes (tenant_id)',
+      );
+      await client.query(
+        'CREATE INDEX IF NOT EXISTS idx_vagas_tenant_status_criada_em ON vagas (tenant_id, status, criada_em DESC)',
+      );
+      await client.query(
+        'CREATE INDEX IF NOT EXISTS idx_tenant_memberships_tenant_role ON tenant_memberships (tenant_id, role)',
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
     return;
   }
 
   database.exec(readFileSync(resolve('SQLITEDB/schema.sql'), 'utf8'));
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const tableColumns = (table) =>
+      new Set(database.prepare(`PRAGMA table_info(${table})`).all().map(({ name }) => name));
+    for (const table of ['clientes', 'sessoes', 'vagas']) {
+      if (!tableColumns(table).has('tenant_id')) {
+        database.exec(`ALTER TABLE ${table} ADD COLUMN tenant_id INTEGER REFERENCES tenants(id)`);
+      }
+    }
+    database.prepare(
+      'INSERT OR IGNORE INTO tenants (nome, slug, criado_em) VALUES (?, ?, ?)',
+    ).run(defaultTenant.name, defaultTenant.slug, new Date().toISOString());
+    const tenantId = database.prepare('SELECT id FROM tenants WHERE slug = ?').get(defaultTenant.slug).id;
+
+    database.prepare('UPDATE clientes SET tenant_id = ? WHERE tenant_id IS NULL').run(tenantId);
+    database.prepare('UPDATE vagas SET tenant_id = ? WHERE tenant_id IS NULL').run(tenantId);
+    for (const email of hrEmails) {
+      const users = database.prepare(
+        'SELECT id FROM utilizadores WHERE lower(email) = ?',
+      ).all(email);
+      for (const user of users) {
+        database.prepare(
+          `INSERT OR IGNORE INTO tenant_memberships (utilizador_id, tenant_id, role, criado_em)
+           VALUES (?, ?, 'tenant_admin', ?)`,
+        ).run(user.id, tenantId, new Date().toISOString());
+      }
+    }
+    database.prepare(
+      `UPDATE sessoes SET tenant_id = ?
+       WHERE tenant_id IS NULL AND utilizador_id IN (
+         SELECT utilizador_id FROM tenant_memberships WHERE tenant_id = ?
+       )`,
+    ).run(tenantId, tenantId);
+    database.exec(`
+      CREATE INDEX IF NOT EXISTS idx_clientes_tenant_id ON clientes (tenant_id);
+      CREATE INDEX IF NOT EXISTS idx_vagas_tenant_status_criada_em
+        ON vagas (tenant_id, status, criada_em DESC);
+      CREATE INDEX IF NOT EXISTS idx_tenant_memberships_tenant_role
+        ON tenant_memberships (tenant_id, role);
+    `);
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
 }
 
 function prepare(sql) {
@@ -289,35 +399,64 @@ function validarVaga(value) {
   return vaga;
 }
 
-const selectCliente = prepare('SELECT * FROM clientes WHERE id = ?');
-const selectClientes = prepare('SELECT * FROM clientes ORDER BY id DESC');
+const selectCliente = prepare('SELECT * FROM clientes WHERE id = ? AND tenant_id = ?');
+const selectClientes = prepare('SELECT * FROM clientes WHERE tenant_id = ? ORDER BY id DESC');
 const insertCliente = prepare(`
-  INSERT INTO clientes (nome, tel, endereco, email, criado_em, atualizado_em)
-  VALUES (?, ?, ?, ?, ?, ?)
+  INSERT INTO clientes (tenant_id, nome, tel, endereco, email, criado_em, atualizado_em)
+  VALUES (?, ?, ?, ?, ?, ?, ?)
   RETURNING id
 `);
 const updateCliente = prepare(`
   UPDATE clientes
   SET nome = ?, tel = ?, endereco = ?, email = ?, atualizado_em = ?
-  WHERE id = ?
+  WHERE id = ? AND tenant_id = ?
 `);
-const deleteCliente = prepare('DELETE FROM clientes WHERE id = ?');
-const selectUserByEmail = prepare('SELECT * FROM utilizadores WHERE email = ?');
+const deleteCliente = prepare('DELETE FROM clientes WHERE id = ? AND tenant_id = ?');
+const selectUserByEmail = prepare('SELECT * FROM utilizadores WHERE lower(email) = ?');
 const insertUser = prepare(`
   INSERT INTO utilizadores (email, senha_hash, senha_salt, codigo_recuperacao_hash, criado_em)
   VALUES (?, ?, ?, ?, ?)
   RETURNING id
 `);
+const insertTenant = prepare(`
+  INSERT INTO tenants (nome, slug, criado_em) VALUES (?, ?, ?)
+  ON CONFLICT (slug) DO NOTHING
+  RETURNING id
+`);
+const selectTenantBySlug = prepare('SELECT id FROM tenants WHERE slug = ?');
+const selectTenantMemberships = prepare(`
+  SELECT t.id, t.nome AS name, t.slug, m.role
+  FROM tenant_memberships m JOIN tenants t ON t.id = m.tenant_id
+  WHERE m.utilizador_id = ? ORDER BY t.nome, t.id
+`);
+const selectTenantMembership = prepare(`
+  SELECT t.id, t.nome AS name, t.slug, m.role
+  FROM tenant_memberships m JOIN tenants t ON t.id = m.tenant_id
+  WHERE m.utilizador_id = ? AND m.tenant_id = ?
+`);
+const insertTenantMembership = prepare(`
+  INSERT INTO tenant_memberships (utilizador_id, tenant_id, role, criado_em)
+  VALUES (?, ?, ?, ?)
+  ON CONFLICT (utilizador_id, tenant_id) DO NOTHING
+`);
+const selectTenantMembers = prepare(`
+  SELECT u.id, u.email, m.role, m.criado_em AS criadoEm
+  FROM tenant_memberships m JOIN utilizadores u ON u.id = m.utilizador_id
+  WHERE m.tenant_id = ? ORDER BY m.role, u.email
+`);
+const updateSessionTenant = prepare(
+  'UPDATE sessoes SET tenant_id = ? WHERE token_hash = ?',
+);
 const updateUserPassword = prepare(`
   UPDATE utilizadores
   SET senha_hash = ?, senha_salt = ?, codigo_recuperacao_hash = ''
   WHERE id = ?
 `);
 const insertSession = prepare(`
-  INSERT INTO sessoes (token_hash, utilizador_id, expira_em) VALUES (?, ?, ?)
+  INSERT INTO sessoes (token_hash, utilizador_id, tenant_id, expira_em) VALUES (?, ?, ?, ?)
 `);
 const selectSessionUser = prepare(`
-  SELECT u.id, u.email
+  SELECT u.id, u.email, s.tenant_id
   FROM sessoes s JOIN utilizadores u ON u.id = s.utilizador_id
   WHERE s.token_hash = ? AND s.expira_em > ?
 `);
@@ -378,17 +517,20 @@ const selectCurriculo = prepare(`
   FROM perfis_candidatos WHERE utilizador_id = ?
 `);
 const selectVagasDoRH = prepare(`
-  SELECT * FROM vagas WHERE utilizador_id = ? ORDER BY criada_em DESC, id DESC
+  SELECT * FROM vagas WHERE tenant_id = ? ORDER BY criada_em DESC, id DESC
 `);
 const insertVaga = prepare(`
   INSERT INTO vagas (
-    utilizador_id, titulo, empresa, localizacao, tipo, categoria, descricao, criada_em, atualizada_em
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    tenant_id, utilizador_id, titulo, empresa, localizacao, tipo, categoria, descricao, criada_em, atualizada_em
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   RETURNING id
 `);
-const selectVagaDoRH = prepare('SELECT * FROM vagas WHERE id = ? AND utilizador_id = ?');
+const selectVagaDoRH = prepare('SELECT * FROM vagas WHERE id = ? AND tenant_id = ?');
 const updateEstadoVaga = prepare(`
-  UPDATE vagas SET status = ?, atualizada_em = ? WHERE id = ? AND utilizador_id = ?
+  UPDATE vagas SET status = ?, atualizada_em = ? WHERE id = ? AND tenant_id = ?
+`);
+const selectTenantMemberByEmail = prepare(`
+  SELECT id FROM utilizadores WHERE lower(email) = ?
 `);
 const isHrEmail = (email) => hrEmails.has(email.trim().toLowerCase());
 const toPerfilCandidato = (row) => row ? ({
@@ -437,6 +579,97 @@ async function validarSenhaUtilizador(user, password) {
   return timingSafeEqual(hash, user.senha_hash);
 }
 
+const recruitmentRoles = new Set(['tenant_admin', 'hr_manager', 'recruiter']);
+const clientManagementRoles = new Set(['tenant_admin', 'hr_manager']);
+
+async function authenticatedUser(request) {
+  const token = readSessionToken(request);
+  const user = token
+    ? await selectSessionUser.get(hashToken(token), new Date().toISOString())
+    : null;
+  if (!user) return null;
+
+  const memberships = await selectTenantMemberships.all(user.id);
+  let activeMembership = memberships.find(
+    (membership) => String(membership.id) === String(user.tenant_id),
+  );
+  if (!activeMembership && memberships.length > 0) {
+    activeMembership = memberships[0];
+    await updateSessionTenant.run(activeMembership.id, hashToken(token));
+  }
+
+  return {
+    ...user,
+    tenant_id: activeMembership?.id ?? null,
+    tenantRole: activeMembership?.role ?? null,
+    tenants: memberships,
+    role: activeMembership && recruitmentRoles.has(activeMembership.role) ? 'rh' : 'candidato',
+  };
+}
+
+function validarNomeOrganizacao(value) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (name.length < 2 || name.length > 120) {
+    throw new HttpError(400, 'O nome da organização deve ter entre 2 e 120 caracteres.');
+  }
+  const slug = name.normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  if (!slug) throw new HttpError(400, 'O nome da organização não é válido.');
+  return { name, slug };
+}
+
+async function criarOrganizacao(name, userId, sessionTokenHash) {
+  const { name: tenantName, slug } = validarNomeOrganizacao(name);
+  const createdAt = new Date().toISOString();
+  if (usePostgres) {
+    const client = await database.connect();
+    try {
+      await client.query('BEGIN');
+      const tenantResult = await client.query(
+        'INSERT INTO tenants (nome, slug, criado_em) VALUES ($1, $2, $3) ON CONFLICT (slug) DO NOTHING RETURNING id',
+        [tenantName, slug, createdAt],
+      );
+      const tenantId = tenantResult.rows[0]?.id;
+      if (!tenantId) throw new HttpError(409, 'Já existe uma organização com esse nome.');
+      await client.query(
+        `INSERT INTO tenant_memberships (utilizador_id, tenant_id, role, criado_em)
+         VALUES ($1, $2, 'tenant_admin', $3)`,
+        [userId, tenantId, createdAt],
+      );
+      await client.query(
+        'UPDATE sessoes SET tenant_id = $1 WHERE token_hash = $2',
+        [tenantId, sessionTokenHash],
+      );
+      await client.query('COMMIT');
+      return { id: tenantId, name: tenantName, slug, role: 'tenant_admin' };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const result = insertTenant.run(tenantName, slug, createdAt);
+    if (!result.lastInsertRowid) {
+      throw new HttpError(409, 'Já existe uma organização com esse nome.');
+    }
+    const tenantId = result.lastInsertRowid;
+    insertTenantMembership.run(userId, tenantId, 'tenant_admin', createdAt);
+    updateSessionTenant.run(tenantId, sessionTokenHash);
+    database.exec('COMMIT');
+    return { id: tenantId, name: tenantName, slug, role: 'tenant_admin' };
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 async function handleAuthRequest(request, response, url) {
   if (request.method === 'POST' && url.pathname === '/api/auth/register') {
     const body = await readJsonObject(request);
@@ -456,6 +689,17 @@ async function handleAuthRequest(request, response, url) {
       hashToken(recoveryCode),
       new Date().toISOString(),
     );
+    if (isHrEmail(email)) {
+      const tenant = await selectTenantBySlug.get(defaultTenant.slug);
+      if (tenant) {
+        await insertTenantMembership.run(
+          result.lastInsertRowid,
+          tenant.id,
+          'tenant_admin',
+          new Date().toISOString(),
+        );
+      }
+    }
     sendJson(response, 201, { email, recoveryCode, id: result.lastInsertRowid });
     return true;
   }
@@ -470,31 +714,72 @@ async function handleAuthRequest(request, response, url) {
       throw new HttpError(401, 'E-mail ou senha incorretos.');
     }
 
+    if (isHrEmail(user.email)) {
+      const tenant = await selectTenantBySlug.get(defaultTenant.slug);
+      if (tenant) {
+        await insertTenantMembership.run(
+          user.id,
+          tenant.id,
+          'tenant_admin',
+          new Date().toISOString(),
+        );
+      }
+    }
+    const memberships = await selectTenantMemberships.all(user.id);
+    const activeMembership = memberships[0] ?? null;
     const token = randomBytes(32).toString('hex');
     const maxAge = 60 * 60 * 24 * 30;
     await insertSession.run(
       hashToken(token),
       user.id,
+      activeMembership?.id ?? null,
       new Date(Date.now() + maxAge * 1000).toISOString(),
     );
     response.setHeader('Set-Cookie', sessionCookie(token, maxAge));
     sendJson(response, 200, {
       id: user.id,
       email: user.email,
-      role: isHrEmail(user.email) ? 'rh' : 'candidato',
+      role: activeMembership && recruitmentRoles.has(activeMembership.role) ? 'rh' : 'candidato',
+      tenantId: activeMembership?.id ?? null,
+      tenantRole: activeMembership?.role ?? null,
+      tenants: memberships,
     });
     return true;
   }
 
   if (request.method === 'GET' && url.pathname === '/api/auth/me') {
-    const token = readSessionToken(request);
-    const user = token
-      ? await selectSessionUser.get(hashToken(token), new Date().toISOString())
-      : null;
+    const user = await authenticatedUser(request);
     if (!user) {
       throw new HttpError(401, 'A sessão não é válida.');
     }
-    sendJson(response, 200, { ...user, role: isHrEmail(user.email) ? 'rh' : 'candidato' });
+    sendJson(response, 200, {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      tenantId: user.tenant_id,
+      tenantRole: user.tenantRole,
+      tenants: user.tenants,
+    });
+    return true;
+  }
+
+  if (request.method === 'POST' && url.pathname === '/api/auth/tenant') {
+    const user = await authenticatedUser(request);
+    if (!user) throw new HttpError(401, 'Inicie sessão para alterar a organização ativa.');
+    const body = await readJsonObject(request);
+    const tenantId = Number(body.tenantId);
+    if (!Number.isSafeInteger(tenantId) || tenantId <= 0 ||
+      !user.tenants.some((tenant) => String(tenant.id) === String(tenantId))) {
+      throw new HttpError(403, 'Não tem acesso a esta organização.');
+    }
+    const token = readSessionToken(request);
+    await updateSessionTenant.run(tenantId, hashToken(token));
+    const membership = user.tenants.find((tenant) => String(tenant.id) === String(tenantId));
+    sendJson(response, 200, {
+      tenantId,
+      tenantRole: membership.role,
+      role: recruitmentRoles.has(membership.role) ? 'rh' : 'candidato',
+    });
     return true;
   }
 
@@ -539,15 +824,64 @@ const server = createServer(async (request, response) => {
 
     if (await handleAuthRequest(request, response, url)) return;
 
-    if (url.pathname.startsWith('/api/candidato/')) {
-      const token = readSessionToken(request);
-      const user = token
-        ? await selectSessionUser.get(hashToken(token), new Date().toISOString())
-        : null;
-      if (!user) throw new HttpError(401, 'Inicie sessão para aceder à área de candidato.');
-      if (isHrEmail(user.email)) {
-        throw new HttpError(403, 'Esta área está disponível apenas para contas de candidato.');
+    if (url.pathname === '/api/tenants' && request.method === 'POST') {
+      const user = await authenticatedUser(request);
+      if (!user) throw new HttpError(401, 'Inicie sessão para criar uma organização.');
+      if (user.tenantRole !== 'tenant_admin') {
+        throw new HttpError(403, 'Apenas um administrador de organização pode criar outra organização.');
       }
+      const body = await readJsonObject(request);
+      const token = readSessionToken(request);
+      const tenant = await criarOrganizacao(body.name, user.id, hashToken(token));
+      sendJson(response, 201, tenant);
+      return;
+    }
+
+    if (url.pathname === '/api/tenant/members') {
+      const user = await authenticatedUser(request);
+      if (!user) throw new HttpError(401, 'Inicie sessão para gerir os membros.');
+      if (!user.tenant_id || user.tenantRole !== 'tenant_admin') {
+        throw new HttpError(403, 'Apenas um administrador pode gerir os membros desta organização.');
+      }
+
+      if (request.method === 'GET') {
+        sendJson(response, 200, await selectTenantMembers.all(user.tenant_id));
+        return;
+      }
+      if (request.method === 'POST') {
+        const body = await readJsonObject(request);
+        const email = validarEmail(body.email);
+        const role = body.role;
+        if (!['tenant_admin', 'hr_manager', 'recruiter'].includes(role)) {
+          throw new HttpError(400, 'O perfil de acesso indicado não é válido.');
+        }
+        const member = await selectTenantMemberByEmail.get(email);
+        if (!member) {
+          throw new HttpError(404, 'A pessoa precisa criar uma conta antes de ser adicionada.');
+        }
+        if (await selectTenantMembership.get(member.id, user.tenant_id)) {
+          throw new HttpError(409, 'Esta pessoa já pertence à organização.');
+        }
+        await insertTenantMembership.run(
+          member.id,
+          user.tenant_id,
+          role,
+          new Date().toISOString(),
+        );
+        sendJson(response, 201, {
+          id: member.id,
+          email,
+          role,
+        });
+        return;
+      }
+      sendJson(response, 405, { error: 'Método não permitido.' });
+      return;
+    }
+
+    if (url.pathname.startsWith('/api/candidato/')) {
+      const user = await authenticatedUser(request);
+      if (!user) throw new HttpError(401, 'Inicie sessão para aceder à área de candidato.');
 
       if (request.method === 'GET' && url.pathname === '/api/candidato/dashboard') {
         const profile = await selectPerfilCandidato.get(user.id);
@@ -662,19 +996,14 @@ const server = createServer(async (request, response) => {
     }
 
     if (url.pathname === '/api/rh/vagas' || /^\/api\/rh\/vagas\/\d+$/.test(url.pathname)) {
-      const token = readSessionToken(request);
-      const user = token
-        ? await selectSessionUser.get(hashToken(token), new Date().toISOString())
-        : null;
-      if (!user) {
-        throw new HttpError(401, 'Inicie sessão para gerir vagas.');
-      }
-      if (!isHrEmail(user.email)) {
+      const user = await authenticatedUser(request);
+      if (!user) throw new HttpError(401, 'Inicie sessão para gerir vagas.');
+      if (!user.tenant_id || !recruitmentRoles.has(user.tenantRole)) {
         throw new HttpError(403, 'A sua conta não tem permissão para gerir vagas.');
       }
 
       if (request.method === 'GET' && url.pathname === '/api/rh/vagas') {
-        sendJson(response, 200, (await selectVagasDoRH.all(user.id)).map(toVaga));
+        sendJson(response, 200, (await selectVagasDoRH.all(user.tenant_id)).map(toVaga));
         return;
       }
 
@@ -682,6 +1011,7 @@ const server = createServer(async (request, response) => {
         const vaga = validarVaga(await readJsonObject(request));
         const agora = new Date().toISOString();
         const result = await insertVaga.run(
+          user.tenant_id,
           user.id,
           vaga.titulo,
           vaga.empresa,
@@ -692,7 +1022,7 @@ const server = createServer(async (request, response) => {
           agora,
           agora,
         );
-        sendJson(response, 201, toVaga(await selectVagaDoRH.get(result.lastInsertRowid, user.id)));
+        sendJson(response, 201, toVaga(await selectVagaDoRH.get(result.lastInsertRowid, user.tenant_id)));
         return;
       }
 
@@ -706,12 +1036,12 @@ const server = createServer(async (request, response) => {
           body.status,
           new Date().toISOString(),
           vagaId,
-          user.id,
+          user.tenant_id,
         );
         if (result.changes === 0) {
           throw new HttpError(404, 'Vaga não encontrada.');
         }
-        sendJson(response, 200, toVaga(await selectVagaDoRH.get(vagaId, user.id)));
+        sendJson(response, 200, toVaga(await selectVagaDoRH.get(vagaId, user.tenant_id)));
         return;
       }
 
@@ -732,21 +1062,18 @@ const server = createServer(async (request, response) => {
       return;
     }
 
-    const token = readSessionToken(request);
-    const sessionUser = token
-      ? await selectSessionUser.get(hashToken(token), new Date().toISOString())
-      : null;
+    const sessionUser = await authenticatedUser(request);
     if (!sessionUser) {
       throw new HttpError(401, 'Inicie sessão para aceder aos clientes.');
     }
-    if (!isHrEmail(sessionUser.email)) {
+    if (!sessionUser.tenant_id || !clientManagementRoles.has(sessionUser.tenantRole)) {
       throw new HttpError(403, 'A sua conta não tem permissão para gerir clientes.');
     }
 
     const id = match[1] ? Number(match[1]) : null;
 
     if (request.method === 'GET' && id === null) {
-      sendJson(response, 200, (await selectClientes.all()).map(toCliente));
+      sendJson(response, 200, (await selectClientes.all(sessionUser.tenant_id)).map(toCliente));
       return;
     }
 
@@ -758,6 +1085,7 @@ const server = createServer(async (request, response) => {
       const cliente = validarCliente(await readJson(request));
       const agora = new Date().toISOString();
       const result = await insertCliente.run(
+        sessionUser.tenant_id,
         cliente.nome,
         cliente.tel,
         cliente.endereco,
@@ -765,7 +1093,7 @@ const server = createServer(async (request, response) => {
         agora,
         agora,
       );
-      sendJson(response, 201, toCliente(await selectCliente.get(result.lastInsertRowid)));
+      sendJson(response, 201, toCliente(await selectCliente.get(result.lastInsertRowid, sessionUser.tenant_id)));
       return;
     }
 
@@ -782,16 +1110,17 @@ const server = createServer(async (request, response) => {
         cliente.email,
         new Date().toISOString(),
         id,
+        sessionUser.tenant_id,
       );
       if (result.changes === 0) {
         throw new HttpError(404, 'Cliente não encontrado.');
       }
-      sendJson(response, 200, toCliente(await selectCliente.get(id)));
+      sendJson(response, 200, toCliente(await selectCliente.get(id, sessionUser.tenant_id)));
       return;
     }
 
     if (request.method === 'DELETE' && id !== null) {
-      const result = await deleteCliente.run(id);
+      const result = await deleteCliente.run(id, sessionUser.tenant_id);
       if (result.changes === 0) {
         throw new HttpError(404, 'Cliente não encontrado.');
       }

@@ -48,9 +48,10 @@ guardar não consegue recuperar a conta por esse mecanismo.
 ## Publicação de vagas
 
 As vagas abertas são carregadas da API e atualizadas ao abrir/retomar o site e a cada
-minuto. Contas RH podem publicar vagas imediatamente e fechar/reabrir as suas
-publicações. O acesso é limitado por uma lista de e-mails autorizados na variável
-`HR_EMAILS`, separados por vírgulas. A API valida essa permissão em cada operação.
+minuto. Utilizadores com o perfil de administrador da organização, gestor de RH ou
+recrutador podem publicar vagas para a organização ativa e fechar/reabrir publicações
+dessa organização. As vagas abertas são públicas para candidatura; as operações de
+gestão continuam limitadas à organização ativa.
 
 ## Áreas e permissões
 
@@ -59,10 +60,29 @@ As áreas partilham a aplicação, o domínio e a API, mas têm rotas próprias:
 - `/app/candidato`: resumo do perfil, candidaturas e estados, vagas guardadas,
   oportunidades abertas, edição do perfil e carregamento do currículo (PDF, DOC ou
   DOCX, até 3 MB).
-- `/app/rh/vagas`: gestão de vagas para contas autorizadas por `HR_EMAILS`.
+- `/app/rh/vagas`: gestão das vagas da organização ativa.
 - `/app/dashboard`, `/app/clientes` e `/app/novo_cliente`: área interna de RH.
+- `/app/organizacao`: criação de espaços adicionais e associação de contas existentes
+  aos perfis de administrador, gestor de RH ou recrutador.
 
-O servidor verifica as permissões e não depende apenas de esconder opções no menu.
+O servidor verifica a associação e o perfil no backend e filtra clientes e vagas pela
+organização ativa; não depende apenas de esconder opções no menu. O primeiro arranque
+cria o espaço `Talents Connection`, associa a ele os clientes e as vagas existentes e
+promove a administrador desse espaço cada conta configurada em `HR_EMAILS`. A variável
+é usada apenas para esta associação inicial e para criar a associação quando uma conta
+com esse e-mail é registada; as permissões em cada pedido vêm da tabela
+`tenant_memberships`. Um administrador pode adicionar contas já registadas e alternar
+entre organizações às quais pertence. Ainda não há convites por e-mail, partilha de
+candidatos com clientes, nem módulos de colaboradores, contratos, férias, assiduidade
+ou salários; estes são passos futuros.
+
+Administradores e gestores de RH podem gerir clientes; recrutadores podem gerir vagas,
+mas não consultar nem alterar clientes. O PostgreSQL Row-Level Security ainda não está
+ativado: nesta fase, o isolamento das operações da aplicação é imposto pela API, com
+associações verificadas no servidor e filtros por organização nas consultas. RLS pode
+ser acrescentado como defesa em profundidade após definir o contexto de organização em
+cada transação PostgreSQL.
+
 O perfil de candidato pede apenas nome, telefone, localização e área profissional;
 o resumo profissional é opcional. O currículo é guardado na base de dados, evitando
 depender do disco temporário do serviço de alojamento. Em produção, o perfil, o currículo
@@ -88,8 +108,12 @@ o endpoint de verificação `/healthz` e as variáveis `DATABASE_URL` e `HR_EMAI
 Configure ambas no Render; `DATABASE_URL` deve ser uma connection string PostgreSQL
 com TLS (Neon fornece-a na consola). Nunca a inclua no frontend ou no repositório.
 O blueprint não cria a base de dados: o serviço só ficará operacional depois de
-configurar `DATABASE_URL` e `HR_EMAILS` no Render. Antes de apontá-lo a dados
+configurar `DATABASE_URL`; configure `HR_EMAILS` com os e-mails que devem iniciar como
+administradores do espaço inicial. Antes de apontá-lo a dados
 existentes, faça uma cópia de segurança e planeie a migração de SQLite para PostgreSQL.
+Na atualização multiempresa, o servidor aplica uma migração idempotente: cria as tabelas
+de organizações/associações e atribui os clientes e vagas atuais ao espaço inicial.
+Faça também uma cópia de segurança do PostgreSQL antes de publicar essa atualização.
 Depois de publicar o blueprint e configurar as variáveis, use o URL público mostrado
 no painel Render para aceder à aplicação; o URL do GitHub Pages não suporta autenticação.
 
@@ -115,6 +139,7 @@ domínios.
 - `src/site/`: site público.
 - `src/app/candidate/`: dashboard e perfil do candidato.
 - `src/app/hr/`: ferramentas de RH.
+- `src/app/tenant/`: configuração de organizações e membros.
 - `src/app/dados/`: serviços de comunicação com a API.
 - `server/index.js`: servidor Node.js (backend), com os endpoints da API, acesso à base
   SQLite local ou PostgreSQL em produção, e serviço dos ficheiros compilados do frontend.

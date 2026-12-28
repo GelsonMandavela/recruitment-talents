@@ -643,6 +643,18 @@ body {
   width: 100%;
 }
 
+.app-main-nav .app-tenant-select {
+  min-width: 190px;
+  border-color: rgba(119, 195, 245, 0.3);
+  background-color: rgba(11, 34, 57, 0.94);
+  color: #f0f9ff;
+}
+
+.app-main-nav .app-tenant-select option {
+  background: #0b2239;
+  color: #f0f9ff;
+}
+
 .app-main-nav .app-register-item {
   position: relative;
 }
@@ -1027,6 +1039,10 @@ html {
 
   .app-main-nav .nav-link {
     justify-content: flex-start;
+  }
+
+  .app-main-nav .app-tenant-select {
+    width: 100%;
   }
 
   .app-main-nav .app-nav-logout-item {

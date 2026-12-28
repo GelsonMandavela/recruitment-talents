@@ -13,6 +13,17 @@ export const iniciarSessao = (email, password) =>
 
 export const utilizadorAtual = () => apiRequest('/api/auth/me');
 
+export const selecionarOrganizacao = (tenantId) =>
+  post('/api/auth/tenant', { tenantId });
+
+export const criarOrganizacao = (name) =>
+  post('/api/tenants', { name });
+
+export const listarMembrosOrganizacao = () => apiRequest('/api/tenant/members');
+
+export const adicionarMembroOrganizacao = (email, role) =>
+  post('/api/tenant/members', { email, role });
+
 export const terminarSessao = () => post('/api/auth/logout', {});
 
 export const redefinirSenha = (email, recoveryCode, password) =>

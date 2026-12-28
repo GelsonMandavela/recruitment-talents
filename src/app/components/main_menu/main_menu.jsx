@@ -1,7 +1,7 @@
 import './main_menu.css'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { terminarSessao, utilizadorAtual } from '../../dados/authService'
+import { selecionarOrganizacao, terminarSessao, utilizadorAtual } from '../../dados/authService'
 
 export default function Main_Menu(){
     const navigate = useNavigate()
@@ -10,12 +10,17 @@ export default function Main_Menu(){
     const [saindo, setSaindo] = useState(false)
     const [erroSaida, setErroSaida] = useState('')
     const [isHr, setIsHr] = useState(null)
+    const [contexto, setContexto] = useState(null)
+    const podeGerirClientes = ['tenant_admin', 'hr_manager'].includes(contexto?.tenantRole)
 
     useEffect(() => {
       let active = true
       utilizadorAtual()
         .then((user) => {
-          if (active) setIsHr(user.role === 'rh')
+          if (active) {
+            setIsHr(user.role === 'rh')
+            setContexto(user)
+          }
         })
         .catch((error) => {
           console.error('Erro ao carregar permissões do menu:', error)
@@ -43,6 +48,21 @@ export default function Main_Menu(){
         setErroSaida('Não foi possível terminar a sessão. Tente novamente.')
       } finally {
         setSaindo(false)
+      }
+    }
+
+    const handleOrganizacaoChange = async (event) => {
+      const tenantId = Number(event.target.value)
+      try {
+        await selecionarOrganizacao(tenantId)
+        const user = await utilizadorAtual()
+        setContexto(user)
+        setIsHr(user.role === 'rh')
+        fecharMenu()
+        navigate(user.role === 'rh' ? '/app/dashboard' : '/app/candidato')
+      } catch (error) {
+        console.error('Erro ao alterar a organização ativa:', error)
+        setErroSaida(error.message || 'Não foi possível alterar a organização.')
       }
     }
 
@@ -84,7 +104,7 @@ export default function Main_Menu(){
                   </NavLink>
                 </li>
               )}
-              {isHr && (
+              {podeGerirClientes && (
               <li className="nav-item">
                 <NavLink to="/app/clientes" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={fecharMenu}>
                   Clientes
@@ -98,12 +118,35 @@ export default function Main_Menu(){
                   </NavLink>
                 </li>
               )}
+              {contexto?.tenants?.length > 1 && (
+                <li className="nav-item app-tenant-item">
+                  <label className="visually-hidden" htmlFor="active-tenant">Organização ativa</label>
+                  <select
+                    className="form-select app-tenant-select"
+                    id="active-tenant"
+                    value={contexto.tenantId}
+                    onChange={handleOrganizacaoChange}
+                    aria-label="Organização ativa"
+                  >
+                    {contexto.tenants.map((tenant) => (
+                      <option key={tenant.id} value={tenant.id}>{tenant.name}</option>
+                    ))}
+                  </select>
+                </li>
+              )}
+              {contexto?.tenantRole === 'tenant_admin' && (
+                <li className="nav-item">
+                  <NavLink to="/app/organizacao" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={fecharMenu}>
+                    Organização
+                  </NavLink>
+                </li>
+              )}
               <li className="nav-item">
                 <a href="/#empresas" className="nav-link" target="_blank" rel="noopener noreferrer" onClick={fecharMenu}>
                   Contactos
                 </a>
               </li>
-              {isHr && <li className="nav-item app-register-item">
+              {podeGerirClientes && <li className="nav-item app-register-item">
                 <button
                   type="button"
                   className={`nav-link app-register-toggle${registroAberto ? ' is-open' : ''}`}

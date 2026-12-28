@@ -10,10 +10,11 @@ import Reset_Senha from './app/reset_senha/reset_senha'
 import Novo_Cliente from './app/components/new_client/novo_cliente'
 import GestaoVagas from './app/hr/vacancies'
 import CandidateDashboard from './app/candidate/dashboard'
+import OrganizationSettings from './app/tenant/organization'
 import { utilizadorAtual } from './app/dados/authService'
 import './app/app-theme.css'
 
-function RequireAuth({ role }) {
+function RequireAuth({ role, tenantRoles }) {
   const [state, setState] = useState({
     loading: true,
     authenticated: false,
@@ -56,8 +57,11 @@ function RequireAuth({ role }) {
   if (!state.authenticated) {
     return <Navigate to="/login" replace />
   }
-  if (role && state.user?.role !== role) {
+  if (role === 'rh' && state.user?.role !== 'rh') {
     return <Navigate to={state.user?.role === 'rh' ? '/app/dashboard' : '/app/candidato'} replace />
+  }
+  if (tenantRoles && !tenantRoles.includes(state.user?.tenantRole)) {
+    return <Navigate to="/app/dashboard" replace />
   }
   return <Outlet />
 }
@@ -102,10 +106,13 @@ function App() {
         <Route element={<RequireAuth role="rh" />}>
           <Route path='/app' element={<Home />} />
           <Route path='/app/dashboard' element={<Dashboard />} />
-          <Route path='/app/clientes' element={<Stakeholders />} />
-          <Route path='/app/novo_cliente' element={<Novo_Cliente />} />
+          <Route element={<RequireAuth tenantRoles={['tenant_admin', 'hr_manager']} />}>
+            <Route path='/app/clientes' element={<Stakeholders />} />
+            <Route path='/app/novo_cliente' element={<Novo_Cliente />} />
+          </Route>
           <Route path='/app/vagas' element={<Navigate to="/app/rh/vagas" replace />} />
           <Route path='/app/rh/vagas' element={<GestaoVagas />} />
+          <Route path='/app/organizacao' element={<OrganizationSettings />} />
         </Route>
         <Route element={<RequireAuth role="candidato" />}>
           <Route path='/app/candidato' element={<CandidateDashboard />} />

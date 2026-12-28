@@ -1,5 +1,13 @@
+CREATE TABLE IF NOT EXISTS tenants (
+  id SERIAL PRIMARY KEY,
+  nome TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  criado_em TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS clientes (
   id SERIAL PRIMARY KEY,
+  tenant_id INTEGER REFERENCES tenants(id),
   nome TEXT NOT NULL,
   tel TEXT NOT NULL,
   endereco TEXT NOT NULL,
@@ -17,14 +25,26 @@ CREATE TABLE IF NOT EXISTS utilizadores (
   criado_em TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS tenant_memberships (
+  utilizador_id INTEGER NOT NULL REFERENCES utilizadores(id) ON DELETE CASCADE,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN (
+    'tenant_admin', 'hr_manager', 'recruiter', 'department_manager', 'employee', 'client_external'
+  )),
+  criado_em TEXT NOT NULL,
+  PRIMARY KEY (utilizador_id, tenant_id)
+);
+
 CREATE TABLE IF NOT EXISTS sessoes (
   token_hash TEXT PRIMARY KEY,
   utilizador_id INTEGER NOT NULL REFERENCES utilizadores(id) ON DELETE CASCADE,
+  tenant_id INTEGER REFERENCES tenants(id),
   expira_em TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS vagas (
   id SERIAL PRIMARY KEY,
+  tenant_id INTEGER REFERENCES tenants(id),
   utilizador_id INTEGER NOT NULL REFERENCES utilizadores(id) ON DELETE CASCADE,
   titulo TEXT NOT NULL,
   empresa TEXT NOT NULL,
@@ -41,7 +61,6 @@ CREATE INDEX IF NOT EXISTS idx_vagas_status_criada_em
   ON vagas (status, criada_em DESC);
 CREATE INDEX IF NOT EXISTS idx_vagas_utilizador_id
   ON vagas (utilizador_id);
-
 CREATE TABLE IF NOT EXISTS perfis_candidatos (
   utilizador_id INTEGER PRIMARY KEY REFERENCES utilizadores(id) ON DELETE CASCADE,
   nome TEXT NOT NULL,
