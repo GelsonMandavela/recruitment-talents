@@ -99,9 +99,9 @@ export default function Main_Menu(){
                 </li>
               )}
               <li className="nav-item">
-                <NavLink to="/#empresas" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} onClick={fecharMenu}>
+                <a href="/#empresas" className="nav-link" target="_blank" rel="noopener noreferrer" onClick={fecharMenu}>
                   Contactos
-                </NavLink>
+                </a>
               </li>
               {isHr && <li className="nav-item app-register-item">
                 <button
