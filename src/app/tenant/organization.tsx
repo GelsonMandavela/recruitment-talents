@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Main_Menu from '../components/main_menu/main_menu';
 import {
@@ -7,19 +7,29 @@ import {
   listarMembrosOrganizacao,
   utilizadorAtual,
 } from '../dados/authService';
+import type { AuthUser, OrganizationMember, TenantRole } from '../dados/authService';
 
-const roleLabels = {
+type AssignableRole = Extract<TenantRole, 'tenant_admin' | 'hr_manager' | 'recruiter'>;
+
+function isAssignableRole(value: string): value is AssignableRole {
+  return value === 'tenant_admin' || value === 'hr_manager' || value === 'recruiter';
+}
+
+const roleLabels: Record<TenantRole, string> = {
   tenant_admin: 'Administrador da organização',
   hr_manager: 'Gestor de RH',
   recruiter: 'Recrutador',
+  department_manager: 'Gestor de departamento',
+  employee: 'Colaborador',
+  client_external: 'Cliente externo',
 };
 
 export default function OrganizationSettings() {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [members, setMembers] = useState([]);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [members, setMembers] = useState<OrganizationMember[]>([]);
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('recruiter');
+  const [role, setRole] = useState<AssignableRole>('recruiter');
   const [organizationName, setOrganizationName] = useState('');
   const [loading, setLoading] = useState(true);
   const [savingMember, setSavingMember] = useState(false);
@@ -35,11 +45,14 @@ export default function OrganizationSettings() {
         if (!active) return;
         setUser(currentUser);
         if (currentUser.tenantRole !== 'tenant_admin') return;
-        setMembers(await listarMembrosOrganizacao());
-      } catch (requestError) {
+        const tenantMembers = await listarMembrosOrganizacao();
+        if (active) setMembers(tenantMembers);
+      } catch (requestError: unknown) {
         if (!active) return;
         console.error('Erro ao carregar a organização:', requestError);
-        setError(requestError.message || 'Não foi possível carregar a organização.');
+        setError(requestError instanceof Error
+          ? requestError.message
+          : 'Não foi possível carregar a organização.');
       } finally {
         if (active) setLoading(false);
       }
@@ -51,7 +64,7 @@ export default function OrganizationSettings() {
     };
   }, []);
 
-  const handleCreateOrganization = async (event) => {
+  const handleCreateOrganization = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSavingOrganization(true);
     setError('');
@@ -59,15 +72,17 @@ export default function OrganizationSettings() {
     try {
       await criarOrganizacao(organizationName);
       navigate('/app/dashboard', { replace: true });
-    } catch (requestError) {
+    } catch (requestError: unknown) {
       console.error('Erro ao criar organização:', requestError);
-      setError(requestError.message || 'Não foi possível criar a organização.');
+      setError(requestError instanceof Error
+        ? requestError.message
+        : 'Não foi possível criar a organização.');
     } finally {
       setSavingOrganization(false);
     }
   };
 
-  const handleAddMember = async (event) => {
+  const handleAddMember = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSavingMember(true);
     setError('');
@@ -77,9 +92,11 @@ export default function OrganizationSettings() {
       setMembers((current) => [...current, { ...member, criadoEm: new Date().toISOString() }]);
       setEmail('');
       setMessage('Membro adicionado à organização.');
-    } catch (requestError) {
+    } catch (requestError: unknown) {
       console.error('Erro ao adicionar membro:', requestError);
-      setError(requestError.message || 'Não foi possível adicionar o membro.');
+      setError(requestError instanceof Error
+        ? requestError.message
+        : 'Não foi possível adicionar o membro.');
     } finally {
       setSavingMember(false);
     }
@@ -117,9 +134,9 @@ export default function OrganizationSettings() {
                   <input
                     className="form-control"
                     id="organization-name"
-                    maxLength="120"
+                    maxLength={120}
                     required
-                    minLength="2"
+                    minLength={2}
                     value={organizationName}
                     onChange={(event) => setOrganizationName(event.target.value)}
                   />
@@ -155,7 +172,14 @@ export default function OrganizationSettings() {
                     className="form-select"
                     id="member-role"
                     value={role}
-                    onChange={(event) => setRole(event.target.value)}
+                    onChange={(event) => {
+                      const selectedRole = event.currentTarget.value;
+                      if (isAssignableRole(selectedRole)) {
+                        setRole(selectedRole);
+                        return;
+                      }
+                      setError('O perfil selecionado não é válido.');
+                    }}
                   >
                     <option value="recruiter">Recrutador</option>
                     <option value="hr_manager">Gestor de RH</option>
@@ -184,7 +208,7 @@ export default function OrganizationSettings() {
                       {members.map((member) => (
                         <tr key={member.id}>
                           <td>{member.email}</td>
-                          <td>{roleLabels[member.role] || member.role}</td>
+                          <td>{roleLabels[member.role]}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -9,6 +9,7 @@
     "dev:web": "vite",
     "start": "node server/index.js",
     "test": "node --test",
+    "typecheck": "tsc --noEmit",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"

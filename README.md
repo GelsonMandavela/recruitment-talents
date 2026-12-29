@@ -25,9 +25,9 @@ O comando inicia o frontend Vite e a API. Por omissão, a API usa SQLite em
 antes de iniciar a API.
 
 O compilador TypeScript 7 está instalado como ferramenta de desenvolvimento. A
-aplicação existente continua em JavaScript/JSX; por isso, instalar o compilador não
-converte nem verifica automaticamente esses ficheiros. A adoção será gradual, ao
-introduzir módulos `.ts`/`.tsx` e respetiva configuração de tipos.
+aplicação está a migrar gradualmente: a camada de pedidos e autenticação já está em
+TypeScript e é verificada com `npm run typecheck`. Os restantes módulos continuam em
+JavaScript/JSX e serão migrados por etapas.
 
 ## Base de dados
 
