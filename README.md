@@ -24,6 +24,11 @@ O comando inicia o frontend Vite e a API. Por omissão, a API usa SQLite em
 `SQLITEDB/talents_connection.sqlite`. Para testar com PostgreSQL, defina `DATABASE_URL`
 antes de iniciar a API.
 
+O compilador TypeScript 7 está instalado como ferramenta de desenvolvimento. A
+aplicação existente continua em JavaScript/JSX; por isso, instalar o compilador não
+converte nem verifica automaticamente esses ficheiros. A adoção será gradual, ao
+introduzir módulos `.ts`/`.tsx` e respetiva configuração de tipos.
+
 ## Base de dados
 
 - **PostgreSQL** é a base central para o site e AppWeb em produção. A API aplica o
